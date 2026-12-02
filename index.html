@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gauri Shopify Agent</title>
+  <style>
+    body{font-family:system-ui,Arial,sans-serif;max-width:760px;margin:28px auto;padding:0 16px;background:#f7f7fb;color:#20212a}
+    section{background:white;border:1px solid #ddd;border-radius:12px;padding:18px;margin:16px 0}
+    input,textarea,button{font:inherit;width:100%;box-sizing:border-box;padding:10px;margin:7px 0;border:1px solid #bbb;border-radius:8px}
+    button{background:#29264a;color:white;border:0;cursor:pointer}
+    .note{color:#555;font-size:.95rem}
+    li{margin:8px 0}
+    #status{font-weight:600}
+  </style>
+</head>
+<body>
+  <h1>Gauri Shopify Agent</h1>
+  <p class="note">Starter dashboard: check connection, view products, and create products as drafts.</p>
+  <section>
+    <h2>Connection</h2>
+    <p id="status">Checking…</p>
+    <button id="refresh">Check connection / refresh products</button>
+  </section>
+  <section>
+    <h2>Create product draft</h2>
+    <form id="productForm">
+      <label>Product title<input name="title" required></label>
+      <label>Description<textarea name="description" rows="3"></textarea></label>
+      <label>Price<input name="price" type="number" min="0" step="0.01" required></label>
+      <button type="submit">Create draft in Shopify</button>
+    </form>
+    <p id="result" class="note"></p>
+  </section>
+  <section>
+    <h2>Recent products</h2>
+    <ul id="products"><li>Press refresh to load products.</li></ul>
+  </section>
+  <script>
+    const statusEl = document.getElementById("status");
+    const productsEl = document.getElementById("products");
+    const resultEl = document.getElementById("result");
+
+    async function refresh() {
+      statusEl.textContent = "Checking…";
+      try {
+        const s = await fetch("/api/status").then(r => r.json());
+        statusEl.textContent = s.message;
+        const r = await fetch("/api/products").then(r => r.json());
+        if (r.error) throw new Error(r.error);
+        productsEl.replaceChildren();
+        (r.products || []).forEach(p => {
+          const li = document.createElement("li");
+          li.textContent = `${p.title} — ${p.status}`;
+          productsEl.appendChild(li);
+        });
+        if (!(r.products || []).length) productsEl.textContent = "No products returned.";
+      } catch (e) {
+        statusEl.textContent = e.message;
+        productsEl.textContent = "Could not load products.";
+      }
+    }
+
+    document.getElementById("refresh").addEventListener("click", refresh);
+    document.getElementById("productForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      resultEl.textContent = "Creating draft…";
+      const form = new FormData(event.currentTarget);
+      const payload = Object.fromEntries(form.entries());
+      try {
+        const response = await fetch("/api/products", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Could not create product.");
+        resultEl.textContent = `Draft created: ${data.product.title}`;
+        event.currentTarget.reset();
+        await refresh();
+      } catch (e) {
+        resultEl.textContent = e.message;
+      }
+    });
+  </script>
+</body>
+</html>
