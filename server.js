@@ -223,7 +223,9 @@ app.post("/api/products", async (req, res) => {
         price: numericPrice.toFixed(2),
         status: "DRAFT"
       }
-    });
+    });app.get("*", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "index.html"));
+});
   } catch (error) {
     res.status(400).json({ error: error.message });
   }
